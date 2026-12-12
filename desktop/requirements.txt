@@ -1,0 +1,4 @@
+# Optional: pynput makes Linux/macOS input injection seamless.
+# On Windows, agent.py uses native Win32 ctypes (SendInput + User32 clipboard) with ZERO external dependencies!
+pynput>=1.7.7
+pyperclip>=1.8.2

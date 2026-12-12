@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=OmniSync
+Comment=Cross-device clipboard sync, file sharing, and remote input
+Exec=__EXEC__
+Icon=__ICON__
+Terminal=false
+Type=Application
+Categories=Utility;Network;
+StartupNotify=true

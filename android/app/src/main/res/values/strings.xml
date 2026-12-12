@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OmniSync</string>
+    <string name="accessibility_service_label">OmniSync Auto Clipboard</string>
+    <string name="accessibility_service_description">Detects copy events in the background to auto-sync your clipboard across connected devices with minimal battery usage.</string>
+    <string name="tile_sync_clipboard">Sync Clipboard</string>
+</resources>

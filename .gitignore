@@ -1,0 +1,21 @@
+# Python / Desktop
+__pycache__/
+*.py[cod]
+desktop/build/
+desktop/dist/
+*.spec.bak
+
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab
+
+# Release archives & OS files
+*.tar.gz
+*.zip
+.DS_Store
+Thumbs.db
