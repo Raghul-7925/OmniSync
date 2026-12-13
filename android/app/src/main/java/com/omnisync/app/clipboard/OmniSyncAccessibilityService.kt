@@ -12,13 +12,14 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Event-driven AccessibilityService for:
- * 1. Background Mobile -> PC clipboard sync (Copy clicks, "Copied" toasts, selection collapse)
+ * 1. Background Mobile -> PC clipboard sync (Copy clicks, "Copied" toasts/snackbars, selection collapse)
  * 2. Remote TV/Android control over LAN/Wi-Fi Direct (Back, Home, OK, Swipes, Mouse Click, Settings launch)
  */
 class OmniSyncAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var pendingRead: Runnable? = null
     private var lastTriggerMs = 0L
+    private var lastContentScanMs = 0L
     private var hadSelection = false
 
     override fun onServiceConnected() {
@@ -82,16 +83,16 @@ class OmniSyncAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    private fun nodeMatchesCopy(node: AccessibilityNodeInfo?, depth: Int = 0): Boolean {
-        if (node == null || depth > 2) return false
+    private fun nodeMatchesWords(node: AccessibilityNodeInfo?, words: List<String>, depth: Int = 0, maxDepth: Int = 4): Boolean {
+        if (node == null || depth > maxDepth) return false
         val txt = node.text?.toString()?.lowercase() ?: ""
         val desc = node.contentDescription?.toString()?.lowercase() ?: ""
-        if (txt.contains("copy") || desc.contains("copy") || txt.contains("cut") || desc.contains("cut")) {
+        if (words.any { txt.contains(it) || desc.contains(it) }) {
             return true
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i)
-            val matched = nodeMatchesCopy(child, depth + 1)
+            val matched = nodeMatchesWords(child, words, depth + 1, maxDepth)
             @Suppress("DEPRECATION")
             try { child?.recycle() } catch (_: Exception) {}
             if (matched) return true
@@ -103,10 +104,27 @@ class OmniSyncAccessibilityService : AccessibilityService() {
         event ?: return
         if (event.packageName?.toString() == packageName) return
 
+        val now = System.currentTimeMillis()
         val isCopyEvent = when (event.eventType) {
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
                 val msg = event.text.joinToString(" ").lowercase()
                 msg.contains("copied") || msg.contains("clipboard") || msg.contains("copy")
+            }
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                // Catch Telegram/WhatsApp in-app snackbars ("Text copied to clipboard") without firing on typing
+                val msg = event.text.joinToString(" ").lowercase()
+                if (msg.contains("copied") || msg.contains("clipboard")) {
+                    true
+                } else if (now - lastContentScanMs >= 600L) {
+                    lastContentScanMs = now
+                    val src = event.source
+                    val matched = nodeMatchesWords(src, listOf("copied to clipboard", "message copied", "link copied"), maxDepth = 3)
+                    @Suppress("DEPRECATION")
+                    try { src?.recycle() } catch (_: Exception) {}
+                    matched
+                } else {
+                    false
+                }
             }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 val txt = event.text.joinToString(" ").lowercase()
@@ -115,7 +133,7 @@ class OmniSyncAccessibilityService : AccessibilityService() {
                     true
                 } else {
                     val src = event.source
-                    val matched = nodeMatchesCopy(src)
+                    val matched = nodeMatchesWords(src, listOf("copy", "cut"), maxDepth = 4)
                     @Suppress("DEPRECATION")
                     try { src?.recycle() } catch (_: Exception) {}
                     matched
@@ -137,7 +155,6 @@ class OmniSyncAccessibilityService : AccessibilityService() {
         }
         if (!isCopyEvent) return
 
-        val now = System.currentTimeMillis()
         if (now - lastTriggerMs < 1000L) return
         lastTriggerMs = now
 
