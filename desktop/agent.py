@@ -730,6 +730,10 @@ class OmniSyncUI:
 
         self.root = ctk.CTk()
         if not show_initially:
+            try:
+                self.root.attributes("-alpha", 0.0)
+            except Exception:
+                pass
             self.root.withdraw()
         self.root.title(f"OmniSync — {DEVICE_NAME}")
         self.root.geometry("820x600")
@@ -1068,6 +1072,8 @@ class OmniSyncUI:
 
         if not show_initially:
             self.root.withdraw()
+            self.root.after(100, self.root.withdraw)
+            self.root.after(500, self.root.withdraw)
         else:
             threading.Thread(target=self.server.discover_all_desktop, daemon=True).start()
 
@@ -1208,6 +1214,10 @@ class OmniSyncUI:
 
     def show_dashboard(self) -> None:
         if self.root:
+            try:
+                self.root.attributes("-alpha", 1.0)
+            except Exception:
+                pass
             self.root.deiconify()
             self.root.lift()
             self.root.focus_force()
