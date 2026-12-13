@@ -36,7 +36,7 @@ class ClipboardFloatingActivity : Activity() {
                 ClipboardStore.tryReadAndSend(applicationContext, source)
                 finish()
                 overridePendingTransition(0, 0)
-            }, 20L)
+            }, 50L)
         }
     }
 

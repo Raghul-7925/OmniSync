@@ -1391,6 +1391,18 @@ class OmniSyncServer:
                     if len(parts) == 4:
                         targets.add(f"{parts[0]}.{parts[1]}.{parts[2]}.255")
                         targets.add(f"{parts[0]}.{parts[1]}.{parts[2]}.1")
+                if IS_WINDOWS:
+                    try:
+                        gw_res = subprocess.run(
+                            ["powershell", "-NoProfile", "-Command", "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue).NextHop"],
+                            capture_output=True, text=True, timeout=2, creationflags=0x08000000
+                        )
+                        for line in gw_res.stdout.splitlines():
+                            gw = line.strip()
+                            if gw and "." in gw and gw != "0.0.0.0":
+                                targets.add(gw)
+                    except Exception:
+                        pass
                 for t in targets:
                     try:
                         udp.sendto(b"OMNISYNC_DISCOVER", (t, UDP_DISCOVERY_PORT))

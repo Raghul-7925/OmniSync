@@ -81,7 +81,8 @@ private class PeerSession(
     val output: OutputStream,
     var remoteDeviceId: String = "",
     var inGroup: Boolean = true,
-    var job: Job? = null
+    var job: Job? = null,
+    @Volatile var replaced: Boolean = false
 )
 
 class TransportManager(
@@ -856,7 +857,8 @@ class TransportManager(
                                         break
                                     } else {
                                         // Replace slower/older duplicate session
-                                        sessions.remove(dup.id)
+                                        dup.replaced = true
+                                        sessions.remove(dup.id, dup)
                                         dup.job?.cancel()
                                         try { dup.closeable.close() } catch (_: Exception) {}
                                     }
@@ -883,13 +885,13 @@ class TransportManager(
             } catch (_: Exception) {
             } finally {
                 heartbeatJob.cancel()
-                val wasRemoved = sessions.remove(peerId) != null
+                val wasRemoved = sessions.remove(peerId, session)
                 try { closeable.close() } catch (_: Exception) {}
                 if (_activeTargetId.value == peerId) {
                     _activeTargetId.value = sessions.keys.firstOrNull()
                 }
                 publishConnectedPeers()
-                if (wasRemoved && sessions.isEmpty() && _autoConnectNearby.value && _savedPeerIds.value.isNotEmpty()) {
+                if (wasRemoved && !session.replaced && sessions.isEmpty() && _autoConnectNearby.value && _savedPeerIds.value.isNotEmpty()) {
                     scope.launch(Dispatchers.IO) {
                         autoConnectSavedBluetooth(silent = true)
                         discoverLanAndHotspot(autoConnectSaved = true)
