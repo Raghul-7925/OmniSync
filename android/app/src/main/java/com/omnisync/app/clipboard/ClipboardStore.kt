@@ -83,10 +83,6 @@ object ClipboardStore {
             return false
         }
 
-        val now = System.currentTimeMillis()
-        if (now - lastTriggerAtMs < 200L) return false
-        lastTriggerAtMs = now
-
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = cm.primaryClip ?: return false
         if (clip.itemCount == 0) return false
@@ -95,6 +91,10 @@ object ClipboardStore {
 
         val hash = OmniPacket.sha256(text)
         if (!isManual && hash == lastHash) return false
+
+        val now = System.currentTimeMillis()
+        if (isManual && now - lastTriggerAtMs < 200L && hash == lastHash) return false
+        lastTriggerAtMs = now
         lastHash = hash
 
         prependHistory(context, ClipEntry(text, "Sent ($sourceLabel)"))

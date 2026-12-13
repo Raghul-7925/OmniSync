@@ -110,15 +110,34 @@ class OmniSyncAccessibilityService : AccessibilityService() {
                 val msg = event.text.joinToString(" ").lowercase()
                 msg.contains("copied") || msg.contains("clipboard") || msg.contains("copy")
             }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val msg = event.text.joinToString(" ").lowercase()
+                val desc = event.contentDescription?.toString()?.lowercase() ?: ""
+                if (msg.contains("copied") || msg.contains("clipboard") || desc.contains("copied") || desc.contains("clipboard")) {
+                    true
+                } else if (event.packageName?.toString() == "com.android.systemui") {
+                    val src = event.source
+                    val matched = nodeMatchesWords(src, listOf("copied", "clipboard"), maxDepth = 5)
+                    @Suppress("DEPRECATION")
+                    try { src?.recycle() } catch (_: Exception) {}
+                    matched
+                } else {
+                    false
+                }
+            }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 // Catch Telegram/WhatsApp in-app snackbars ("Text copied to clipboard") without firing on typing
                 val msg = event.text.joinToString(" ").lowercase()
                 if (msg.contains("copied") || msg.contains("clipboard")) {
                     true
-                } else if (now - lastContentScanMs >= 600L) {
+                } else if (now - lastContentScanMs >= 250L) {
                     lastContentScanMs = now
                     val src = event.source
-                    val matched = nodeMatchesWords(src, listOf("copied to clipboard", "message copied", "link copied"), maxDepth = 3)
+                    val matched = nodeMatchesWords(
+                        src,
+                        listOf("copied to clipboard", "message copied", "link copied", "text copied", "copied"),
+                        maxDepth = 6
+                    )
                     @Suppress("DEPRECATION")
                     try { src?.recycle() } catch (_: Exception) {}
                     matched
@@ -133,7 +152,7 @@ class OmniSyncAccessibilityService : AccessibilityService() {
                     true
                 } else {
                     val src = event.source
-                    val matched = nodeMatchesWords(src, listOf("copy", "cut"), maxDepth = 4)
+                    val matched = nodeMatchesWords(src, listOf("copy", "cut"), maxDepth = 5)
                     @Suppress("DEPRECATION")
                     try { src?.recycle() } catch (_: Exception) {}
                     matched
@@ -155,7 +174,7 @@ class OmniSyncAccessibilityService : AccessibilityService() {
         }
         if (!isCopyEvent) return
 
-        if (now - lastTriggerMs < 1000L) return
+        if (now - lastTriggerMs < 500L) return
         lastTriggerMs = now
 
         pendingRead?.let { handler.removeCallbacks(it) }

@@ -1,6 +1,7 @@
 package com.omnisync.app.clipboard
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,7 +13,15 @@ import android.view.WindowManager
  * to read ClipboardManager.getPrimaryClip() (works on MIUI/HyperOS/ColorOS/AOSP).
  */
 class ClipboardFloatingActivity : Activity() {
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var handled = false
+    private val safetyFinish = Runnable {
+        if (!isFinishing) {
+            finish()
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,19 +34,42 @@ class ClipboardFloatingActivity : Activity() {
                     WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
             }
         }
+        mainHandler.postDelayed(safetyFinish, 600L)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handled = false
+        if (hasWindowFocus()) {
+            readAndFinish()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && !handled) {
             handled = true
-            val source = intent.getStringExtra(EXTRA_SOURCE) ?: "Focus"
-            Handler(Looper.getMainLooper()).postDelayed({
-                ClipboardStore.tryReadAndSend(applicationContext, source)
-                finish()
-                overridePendingTransition(0, 0)
-            }, 50L)
+            readAndFinish()
         }
+    }
+
+    private fun readAndFinish() {
+        val source = intent.getStringExtra(EXTRA_SOURCE) ?: "Focus"
+        mainHandler.postDelayed({
+            ClipboardStore.tryReadAndSend(this@ClipboardFloatingActivity, source)
+            mainHandler.removeCallbacks(safetyFinish)
+            if (!isFinishing) {
+                finish()
+                @Suppress("DEPRECATION")
+                overridePendingTransition(0, 0)
+            }
+        }, 50L)
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(safetyFinish)
+        super.onDestroy()
     }
 
     companion object {
