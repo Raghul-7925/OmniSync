@@ -278,6 +278,23 @@ if IS_WINDOWS:
     user32 = ctypes.windll.user32
     kernel32 = ctypes.windll.kernel32
     shell32 = ctypes.windll.shell32
+
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = wintypes.BOOL
+    user32.EmptyClipboard.argtypes = []
+    user32.EmptyClipboard.restype = wintypes.BOOL
+    user32.GetClipboardData.argtypes = [wintypes.UINT]
+    user32.GetClipboardData.restype = ctypes.c_void_p
+    user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+    user32.SetClipboardData.restype = ctypes.c_void_p
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.restype = wintypes.BOOL
     LRESULT = ctypes.c_ssize_t
 
     user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
@@ -496,6 +513,11 @@ class ClipboardSyncManager:
     if IS_WINDOWS:
         @staticmethod
         def _get_clipboard_text() -> str | None:
+            try:
+                import pyperclip
+                return pyperclip.paste()
+            except Exception:
+                pass
             CF_UNICODETEXT = 13
             if not user32.OpenClipboard(None):
                 return None
@@ -515,6 +537,12 @@ class ClipboardSyncManager:
 
         @staticmethod
         def _set_clipboard_text(text: str) -> None:
+            try:
+                import pyperclip
+                pyperclip.copy(text)
+                return
+            except Exception:
+                pass
             CF_UNICODETEXT = 13
             GMEM_MOVEABLE = 0x0002
             data = text.encode("utf-16-le") + b"\x00\x00"
